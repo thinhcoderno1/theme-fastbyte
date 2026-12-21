@@ -6,7 +6,7 @@ import ts from 'typescript';
 import * as React from 'react';
 import * as jsxRuntime from 'react/jsx-runtime';
 
-const portalUrl = 'https://id.thuevpsgiare.vn/store/promo-blackfriday26';
+const portalUrl = 'https://id.thuevpsgiare.vn/store/vps-platinum-special-plans';
 const vpsLiteUrl = 'https://id.thuevpsgiare.vn/store/vps-gia-re';
 const whmcsApiUrl = 'https://id.thuevpsgiare.vn/includes/api.php';
 const fixture = await readFile(new URL('./fixtures/platinum-store.html', import.meta.url), 'utf8');
@@ -18,8 +18,8 @@ const { outputText } = ts.transpileModule(source, {
 
 // Exercise the real server loader without booting Next.js or contacting the portal.
 function loadApi(fetchImplementation, fetchCycles = async (url) => {
-  const planNumber = String(url).match(/bf26-platinum-(\d+)/)?.[1];
-  const html = cycleFixtures[74 + Number(planNumber)];
+  const planNumber = String(url).match(/vps-platinum-(\d+)/)?.[1];
+  const html = cycleFixtures[92 + Number(planNumber)];
   return html ? new Response(html) : new Response('Unavailable', { status: 503 });
 }, env = {}) {
   const exports = {};
@@ -30,7 +30,7 @@ function loadApi(fetchImplementation, fetchCycles = async (url) => {
       if (name === 'next/cache') return {
         unstable_cache(fn, keys, options) {
           assert.equal(options.revalidate, 900);
-          assert.match(keys[0], /^(platinum-billing-cycles|vps-lite-api|vps-lite-billing-cycles)-v1$/);
+          assert.match(keys[0], /^(platinum-billing-cycles-v2|(platinum-api|vps-lite-api|vps-lite-billing-cycles)-v1)$/);
           return fn;
         },
       };
@@ -58,20 +58,20 @@ test('loads all six portal plans with annual totals, full benefits and correct o
   });
   const deals = await getDeals();
   assert.equal(deals.length, 6);
-  assert.deepEqual(Array.from(deals, (deal) => deal.priceMonthly), [799000, 1199000, 1634000, 2722000, 4799000, 8699000]);
+  assert.deepEqual(Array.from(deals, (deal) => deal.priceMonthly), [888000, 1299000, 2299000, 3899000, 6789000, 12179000]);
   const expectedTotals = [
-    [799000, 1438200, 2037450], [1199000, 2158200, 3057450],
-    [1634000, 2941200, 4166700], [2722000, 4899600, 6941100],
-    [4799000, 8638200, 12237450], [8699000, 15658200, 22182450],
+    [888000, 1687200, 2397600], [1299000, 2468100, 3507300],
+    [2299000, 4368100, 6207300], [3899000, 7408100, 10527300],
+    [6789000, 12899100, 12899100], [12179000, 23140100, 32883300],
   ];
   for (const [index, deal] of deals.entries()) {
-    assert.equal(deal.id, `deal-${75 + index}`);
-    assert.equal(deal.name, `BF26 PLATINUM ${index + 1}`);
+    assert.equal(deal.id, `deal-${93 + index}`);
+    assert.equal(deal.name, `VPS PLATINUM ${index + 1}`);
     assert.equal(deal.billingCycle, '1 năm');
-    assert.equal(deal.orderUrl, `${portalUrl}/bf26-platinum-${index + 1}`);
-    assert.equal(deal.features.length, 10);
+    assert.equal(deal.orderUrl, `${portalUrl}/vps-platinum-${index + 1}`);
+    assert.equal(deal.features.length, 9);
     assert.ok(deal.features.includes('200 Mbps Net Port'));
-    assert.ok(deal.features.includes('Anti DDoS 50Gbps'));
+    assert.ok(deal.features.includes('Tự động khởi tạo'));
     assert.ok(deal.features.includes('Gia hạn giữ nguyên giá'));
     assert.deepEqual(Array.from(deal.billingCycles, (cycle) => cycle.total), expectedTotals[index]);
     assert.deepEqual(Array.from(deal.billingCycles, (cycle) => cycle.cycle), ['annually', 'biennially', 'triennially']);
@@ -80,27 +80,27 @@ test('loads all six portal plans with annual totals, full benefits and correct o
 });
 
 test('reflects changed prices, features, names and added or removed Platinum plans', async () => {
-  const firstCard = fixture.match(/<div class="product clearfix" id="product75">[\s\S]*?<\/footer>\s*<\/div>/)[0];
-  const updatedCard = firstCard.replaceAll('product75', 'product99')
-    .replace('799,000 đ', '899,000 đ')
-    .replace('BF26 PLATINUM 1', 'BF26 PLATINUM 7')
-    .replace('bf26-platinum-1', 'bf26-platinum-7')
+  const firstCard = fixture.match(/<div class="product clearfix" id="product93">[\s\S]*?<\/footer>\s*<\/div>/)[0];
+  const updatedCard = firstCard.replaceAll('product93', 'product99')
+    .replace('888,000 đ', '988,000 đ')
+    .replace('VPS PLATINUM 1', 'VPS PLATINUM 7')
+    .replace('vps-platinum-1', 'vps-platinum-7')
     .replace('200 Mbps', '500 Mbps');
   const { getDeals, warnings } = loadApi(async () => new Response(updatedCard));
   const deals = await getDeals();
   assert.equal(deals.length, 1);
   assert.equal(deals[0].id, 'deal-99');
-  assert.equal(deals[0].name, 'BF26 PLATINUM 7');
-  assert.equal(deals[0].priceMonthly, 899000);
-  assert.equal(deals[0].orderUrl, `${portalUrl}/bf26-platinum-7`);
+  assert.equal(deals[0].name, 'VPS PLATINUM 7');
+  assert.equal(deals[0].priceMonthly, 988000);
+  assert.equal(deals[0].orderUrl, `${portalUrl}/vps-platinum-7`);
   assert.ok(deals[0].features.includes('500 Mbps Net Port'));
   assert.equal(deals[0].billingCycles.length, 1);
-  assert.equal(deals[0].billingCycles[0].total, 899000);
+  assert.equal(deals[0].billingCycles[0].total, 988000);
   assert.equal(warnings.length, 1);
 });
 
 test('excludes other product families from Best Plans', async () => {
-  const { getDeals } = loadApi(async () => new Response(fixture.replace('BF26 PLATINUM 1', 'BF26 GOLD 1')));
+  const { getDeals } = loadApi(async () => new Response(fixture.replace('VPS PLATINUM 1', 'VPS GOLD 1')));
   assert.equal((await getDeals()).length, 5);
 });
 
@@ -111,23 +111,23 @@ test('uses the verified Platinum snapshot for network, HTTP and malformed-data f
     challenge: async () => new Response('<html>Please wait</html>'),
     'missing cycle': async () => new Response(fixture.replaceAll('1 năm', '')),
     'missing CPU': async () => new Response(fixture.replaceAll('CPU Intel Xeon Platinum', 'Processor')),
-    'invalid price': async () => new Response(fixture.replace('799,000 đ', '0 đ')),
-    'external order link': async () => new Response(fixture.replace('href="/store/promo-blackfriday26/bf26-platinum-1"', 'href="https://example.com/checkout"')),
+    'invalid price': async () => new Response(fixture.replace('888,000 đ', '0 đ')),
+    'external order link': async () => new Response(fixture.replace('href="/store/vps-platinum-special-plans/vps-platinum-1"', 'href="https://example.com/checkout"')),
   };
   for (const [name, fetchImplementation] of Object.entries(scenarios)) {
     await t.test(name, async () => {
       const { getDeals, warnings } = loadApi(fetchImplementation);
       const deals = await getDeals();
       assert.equal(deals.length, 6);
-      assert.equal(deals[0].name, 'BF26 PLATINUM 1');
-      assert.equal(deals[0].priceMonthly, 799000);
-      assert.equal(deals[5].priceMonthly, 8699000);
+      assert.equal(deals[0].name, 'VPS PLATINUM 1');
+      assert.equal(deals[0].priceMonthly, 888000);
+      assert.equal(deals[5].priceMonthly, 12179000);
       assert.equal(deals[0].billingCycle, '1 năm');
-      assert.equal(deals[0].orderUrl, `${portalUrl}/bf26-platinum-1`);
+      assert.equal(deals[0].orderUrl, `${portalUrl}/vps-platinum-1`);
       assert.equal(warnings.length, 1);
-      assert.ok(deals.every((deal) => deal.features.includes('Anti DDoS 50Gbps')));
-      assert.equal(deals[0].billingCycles[1].total, 1438200);
-      assert.equal(deals[5].billingCycles[2].total, 22182450);
+      assert.ok(deals.every((deal) => deal.features.includes('Tự động khởi tạo')));
+      assert.equal(deals[0].billingCycles[1].total, 1687200);
+      assert.equal(deals[5].billingCycles[2].total, 32883300);
     });
   }
 });
@@ -143,30 +143,30 @@ test('follows a product redirect with its own cookie to retrieve cycle prices', 
     }
     const number = Number(new URL(url).searchParams.get('i'));
     assert.equal(options.headers.Cookie, `WHMCS=test-${number}`);
-    return new Response(cycleFixtures[74 + number]);
+    return new Response(cycleFixtures[92 + number]);
   });
-  assert.equal((await getDeals())[0].billingCycles[2].total, 2037450);
+  assert.equal((await getDeals())[0].billingCycles[2].total, 2397600);
 });
 
 test('uses current multi-year prices and respects a cycle removed from the portal', async () => {
-  const changed = cycleFixtures[75].replace('1,438,200', '1,500,000')
+  const changed = cycleFixtures[93].replace('1,687,200', '1,700,000')
     .replace(/<option value="triennially">[\s\S]*?<\/option>/, '');
   const { getDeals, warnings } = loadApi(async () => new Response(fixture), async () => new Response(changed));
   const deal = (await getDeals())[0];
-  assert.deepEqual(Array.from(deal.billingCycles, (cycle) => cycle.total), [799000, 1500000]);
+  assert.deepEqual(Array.from(deal.billingCycles, (cycle) => cycle.total), [888000, 1700000]);
   assert.equal(deal.billingCycles.some((cycle) => cycle.cycle === 'triennially'), false);
   assert.equal(warnings.length, 0);
 });
 
 test('does not reuse stale multi-year snapshot prices if the annual price changes', async () => {
   const { getDeals } = loadApi(
-    async () => new Response(fixture.replace('799,000 đ', '899,000 đ')),
+    async () => new Response(fixture.replace('888,000 đ', '988,000 đ')),
     async () => new Response('Unavailable', { status: 503 }),
   );
   const deals = await getDeals();
   assert.equal(deals[0].billingCycles.length, 1);
-  assert.equal(deals[0].billingCycles[0].total, 899000);
-  assert.equal(deals[1].billingCycles[2].total, 3057450);
+  assert.equal(deals[0].billingCycles[0].total, 988000);
+  assert.equal(deals[1].billingCycles[2].total, 3507300);
 });
 
 const vpsLiteFeatures = '<ul><li>1 CPU</li><li>1GB RAM</li><li>20GB SSD NVMe U.2</li><li>1 IPv4 Public</li></ul>';
@@ -185,8 +185,68 @@ function liteStoreCard(id, slug, name, monthly) {
 const whmcsEnv = {
   WHMCS_API_IDENTIFIER: 'test-identifier',
   WHMCS_API_SECRET: 'test-secret',
+  WHMCS_PLATINUM_GROUP_ID: '24',
   WHMCS_VPS_LITE_GROUP_ID: '23',
 };
+
+const whmcsPlatinumProduct = {
+  pid: 93,
+  gid: 24,
+  name: 'VPS PLATINUM 1',
+  'product-url': `${portalUrl}/vps-platinum-1`,
+  description: '<ul><li>2 CPU Intel Xeon Platinum</li><li>2 GB RAM</li><li>30GB SSD NVMe U.2</li></ul>',
+  pricing: {
+    VND: { monthly: '95000.00', annually: '999000.00', biennially: '-1.00', triennially: '2600000.00' },
+    USD: { biennially: '65.00' },
+  },
+};
+
+test('prefers WHMCS GetProducts for the Special Plans group and uses its VND totals', async () => {
+  const calls = [];
+  const { getDeals, warnings } = loadApi(async (url, options) => {
+    calls.push(url);
+    assert.equal(options.method, 'POST');
+    assert.equal(options.cache, 'no-store');
+    assert.deepEqual(Object.fromEntries(options.body), {
+      action: 'GetProducts',
+      responsetype: 'json',
+      identifier: whmcsEnv.WHMCS_API_IDENTIFIER,
+      secret: whmcsEnv.WHMCS_API_SECRET,
+      gid: whmcsEnv.WHMCS_PLATINUM_GROUP_ID,
+    });
+    return Response.json({ result: 'success', products: { product: [whmcsPlatinumProduct] } });
+  }, undefined, whmcsEnv);
+  const [deal] = await getDeals();
+  assert.deepEqual(calls, [whmcsApiUrl]);
+  assert.equal(deal.orderUrl, whmcsPlatinumProduct['product-url']);
+  assert.equal(deal.cpu, '2 CPU Intel Xeon Platinum');
+  assert.deepEqual(Array.from(deal.billingCycles, ({ cycle, total }) => [cycle, total]), [
+    ['annually', 999000],
+    ['triennially', 2600000],
+  ]);
+  assert.equal(warnings.length, 0);
+});
+
+test('falls back to the public Special Plans category after an invalid WHMCS response', async (t) => {
+  const responses = {
+    'rejected API credentials': { result: 'error' },
+    'wrong WHMCS product group': { result: 'success', products: { product: [{ ...whmcsPlatinumProduct, gid: 23 }] } },
+  };
+  for (const [name, response] of Object.entries(responses)) {
+    await t.test(name, async () => {
+      const calls = [];
+      const { getDeals, warnings } = loadApi(async (url) => {
+        calls.push(url);
+        return url === whmcsApiUrl ? Response.json(response) : new Response(fixture);
+      }, undefined, whmcsEnv);
+      const deals = await getDeals();
+      assert.deepEqual(calls, [whmcsApiUrl, portalUrl]);
+      assert.equal(deals.length, 6);
+      assert.equal(deals[0].billingCycles[0].total, 888000);
+      assert.equal(warnings.length, 1);
+    });
+  }
+});
 
 test('reads VPS Lite plans and their enabled VND cycles from the WHMCS API', async () => {
   const orderUrl = `${vpsLiteUrl}/vps-lite-1`;
@@ -275,7 +335,7 @@ vm.runInNewContext(ts.transpileModule(pricingSource, {
 }).outputText, { exports: pricingExports, URL });
 
 test('order URLs preserve query parameters and select the requested portal cycle', () => {
-  const url = new URL(pricingExports.getPlatinumOrderUrl(`${portalUrl}/bf26-platinum-1?currency=1&billingcycle=annually`, 'triennially'));
+  const url = new URL(pricingExports.getPlatinumOrderUrl(`${portalUrl}/vps-platinum-1?currency=1&billingcycle=annually`, 'triennially'));
   assert.equal(url.searchParams.get('currency'), '1');
   assert.equal(url.searchParams.get('billingcycle'), 'triennially');
   assert.equal(url.searchParams.getAll('billingcycle').length, 1);
@@ -355,5 +415,5 @@ test('an unavailable cycle shows no annual price or registration link', async ()
   const nodes = render();
   assert.equal(nodes.filter((node) => node.props.href).length, 5);
   assert.ok(nodes.some((node) => node.props.disabled === true && !node.props.href));
-  assert.ok(!nodes.some((node) => node.props.children === '799.000đ'));
+  assert.ok(!nodes.some((node) => node.props.children === '888.000đ'));
 });

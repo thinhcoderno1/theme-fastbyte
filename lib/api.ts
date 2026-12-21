@@ -4,7 +4,7 @@ import { unstable_cache } from 'next/cache';
 import { BillingCycleKey, BillingCyclePrice, DealPlan, VpsPlan } from './types';
 
 const PORTAL_ORIGIN = 'https://id.thuevpsgiare.vn';
-const PLATINUM_DEALS_URL = `${PORTAL_ORIGIN}/store/promo-blackfriday26`;
+const PLATINUM_DEALS_URL = `${PORTAL_ORIGIN}/store/vps-platinum-special-plans`;
 const VPS_LITE_URL = `${PORTAL_ORIGIN}/store/vps-gia-re`;
 
 const CYCLE_DEFINITIONS: Array<{ cycle: BillingCycleKey; label: string; months: number }> = [
@@ -25,16 +25,18 @@ interface PortalProduct {
   orderUrl: string;
 }
 
-// Platinum snapshot verified against the portal on 2026-11-23. Used when the upstream
-// request times out, returns an error, or changes its HTML contract.
-const FALLBACK_PLATINUM_DEALS: DealPlan[] = [
-  ['75', 2, 2, 30, 799000, 1438200, 2037450],
-  ['76', 2, 4, 50, 1199000, 2158200, 3057450],
-  ['77', 4, 8, 80, 1634000, 2941200, 4166700],
-  ['78', 6, 8, 120, 2722000, 4899600, 6941100],
-  ['79', 8, 16, 180, 4799000, 8638200, 12237450],
-  ['80', 16, 32, 280, 8699000, 15658200, 22182450],
-].map(([id, cpu, ram, disk, price, biennialPrice, triennialPrice], index) => {
+const PLATINUM_CYCLES = CYCLE_DEFINITIONS.filter((definition) => definition.months >= 12);
+const [ANNUAL_CYCLE] = PLATINUM_CYCLES;
+
+// Catalog and checkout totals verified against the Special Plans portal on 2026-12-21.
+const FALLBACK_PLATINUM_DEALS: DealPlan[] = ([
+  ['93', 2, 2, 30, [888000, 1687200, 2397600]],
+  ['94', 2, 4, 50, [1299000, 2468100, 3507300]],
+  ['95', 4, 8, 80, [2299000, 4368100, 6207300]],
+  ['96', 6, 8, 120, [3899000, 7408100, 10527300]],
+  ['97', 8, 16, 180, [6789000, 12899100, 12899100]],
+  ['98', 16, 32, 280, [12179000, 23140100, 32883300]],
+] as const).map(([id, cpu, ram, disk, totals], index) => {
   const features = [
     `${cpu} CPU Intel Xeon Platinum`,
     `${ram} GB RAM`,
@@ -42,33 +44,19 @@ const FALLBACK_PLATINUM_DEALS: DealPlan[] = [
     '01 IPv4 Public',
     '200 Mbps Net Port',
     'Không giới hạn băng thông',
-    'Anti DDoS 50Gbps',
     'Tự động khởi tạo',
     'Full quyền quản trị',
     'Gia hạn giữ nguyên giá',
   ];
 
-  return {
-    id: `deal-${id}`,
-    name: `BF26 PLATINUM ${index + 1}`,
-    badge: index === 1 ? 'Phổ biến nhất' : undefined,
-    isPopular: index === 1,
-    cpu: features[0],
-    ram: features[1],
-    disk: features[2],
-    bandwidth: features.slice(4, 6).join(' · '),
-    ipv4: features[3],
-    priceMonthly: Number(price),
-    billingCycle: '1 năm',
-    orderUrl: `${PLATINUM_DEALS_URL}/bf26-platinum-${index + 1}`,
-    stockStatus: features[7],
+  return makePlatinumPlan({
+    id,
+    name: `VPS PLATINUM ${index + 1}`,
+    price: totals[0],
+    billingCycle: ANNUAL_CYCLE.label,
+    orderUrl: `${PLATINUM_DEALS_URL}/vps-platinum-${index + 1}`,
     features,
-    billingCycles: CYCLE_DEFINITIONS.filter((definition) => definition.months >= 12)
-      .map((definition, cycleIndex) => ({
-        ...definition,
-        total: Number([price, biennialPrice, triennialPrice][cycleIndex]),
-      })),
-  };
+  }, PLATINUM_CYCLES.map((cycle, cycleIndex) => ({ ...cycle, total: totals[cycleIndex] })), index);
 });
 
 // Catalog and checkout totals verified on 2026-11-26.
@@ -188,6 +176,33 @@ function findFeature(features: string[], pattern: RegExp, fallback: string): str
   return features.find((feature) => pattern.test(feature)) ?? fallback;
 }
 
+function makePlatinumPlan(product: PortalProduct, billingCycles: BillingCyclePrice[], index: number): DealPlan {
+  const { id, name, price, billingCycle, orderUrl, features } = product;
+  const cpu = findFeature(features, /\bCPU\b/i, '');
+  const ram = findFeature(features, /\bRAM\b/i, '');
+  const disk = findFeature(features, /SSD|NVMe/i, '');
+  if (!cpu || !ram || !disk) throw new Error('Portal returned incomplete Platinum product specifications');
+
+  const isPopular = index === 1;
+  return {
+    id: `deal-${id}`,
+    name,
+    badge: isPopular ? 'Phổ biến nhất' : undefined,
+    isPopular,
+    cpu,
+    ram,
+    disk,
+    bandwidth: features.filter((feature) => /Net Port|băng thông/i.test(feature)).join(' · '),
+    ipv4: findFeature(features, /IPv4/i, ''),
+    priceMonthly: price,
+    billingCycle,
+    orderUrl,
+    stockStatus: findFeature(features, /Tự động khởi tạo/i, ''),
+    features,
+    billingCycles,
+  };
+}
+
 async function fetchPortalProducts(url: string): Promise<PortalProduct[]> {
   const response = await fetch(url, {
     headers: {
@@ -282,66 +297,50 @@ const fetchPlatinumBillingCycles = unstable_cache(
     if (cycles.length === 0) throw new Error('No annual Platinum billing cycles found');
     return cycles;
   },
-  ['platinum-billing-cycles-v1'],
+  ['platinum-billing-cycles-v2'],
   { revalidate: 900 },
 );
 
 export async function getPlatinumDeals(): Promise<DealPlan[]> {
+  const groupId = getWhmcsGroupId(process.env.WHMCS_PLATINUM_GROUP_ID);
+  if (groupId) {
+    try {
+      return await fetchPlatinumApi(groupId);
+    } catch {
+      console.warn('[portal] WHMCS Platinum API unavailable; using the public storefront.');
+    }
+  }
+
   try {
-    // The public WHMCS storefront exposes current prices without API credentials.
-    // Keep this request server-side and share the 15-minute Next.js fetch cache.
     const products = (await fetchPortalProducts(PLATINUM_DEALS_URL))
       .filter((product) => /\bplatinum\b/i.test(product.name));
 
     if (products.length === 0 || products.some((product) => (
       !Number.isFinite(product.price) || product.price <= 0 || !product.billingCycle
-      || !product.features.some((feature) => /\bCPU\b/i.test(feature))
-      || !product.features.some((feature) => /\bRAM\b/i.test(feature))
-      || !product.features.some((feature) => /SSD|NVMe/i.test(feature))
       || !product.orderUrl.startsWith(`${PLATINUM_DEALS_URL}/`)
     ))) {
       throw new Error('Portal returned incomplete Platinum product data');
     }
 
-    return await Promise.all(products.map(async (product, index) => {
-      // Match a snapshot by product ID and current annual price. Never invent a
-      // multi-year price by multiplying the annual total or reusing another SKU.
-      const snapshot = FALLBACK_PLATINUM_DEALS.find((deal) => deal.id === `deal-${product.id}`);
-      let billingCycles: BillingCyclePrice[] = product.billingCycle === '1 năm' ? [{
-        cycle: 'annually', label: '1 năm', months: 12, total: product.price,
-      }] : [];
+    const deals = products.map((product, index) => makePlatinumPlan(product, [], index));
+    return await Promise.all(deals.map(async (deal) => {
+      let billingCycles: BillingCyclePrice[];
       try {
-        billingCycles = await fetchPlatinumBillingCycles(product.orderUrl);
+        billingCycles = await fetchPlatinumBillingCycles(deal.orderUrl);
       } catch {
-        if (product.billingCycle === '1 năm' && snapshot?.priceMonthly === product.price) {
-          billingCycles = snapshot.billingCycles ?? billingCycles;
-        }
-        console.warn(`[portal] Platinum billing cycles unavailable for product ${product.id}; using verified prices where available.`);
+        const snapshot = FALLBACK_PLATINUM_DEALS.find((plan) => (
+          plan.id === deal.id && plan.orderUrl === deal.orderUrl && plan.priceMonthly === deal.priceMonthly
+        ));
+        billingCycles = deal.billingCycle === ANNUAL_CYCLE.label
+          ? snapshot?.billingCycles ?? [{ ...ANNUAL_CYCLE, total: deal.priceMonthly }]
+          : [];
+        console.warn(`[portal] Platinum billing cycles unavailable for ${deal.id}; using verified prices where available.`);
       }
 
-      return {
-        id: `deal-${product.id}`,
-        name: product.name,
-        badge: index === 1 ? 'Phổ biến nhất' : undefined,
-        isPopular: index === 1,
-        cpu: findFeature(product.features, /\bCPU\b/i, 'CPU theo cấu hình gói'),
-        ram: findFeature(product.features, /\bRAM\b/i, 'RAM theo cấu hình gói'),
-        disk: findFeature(product.features, /SSD|NVMe/i, 'SSD NVMe U.2'),
-        bandwidth: [
-          findFeature(product.features, /Net Port/i, '100 Mbps Net Port'),
-          findFeature(product.features, /băng thông/i, 'Không giới hạn băng thông'),
-        ].join(' · '),
-        ipv4: findFeature(product.features, /IPv4/i, '1 IPv4 Dùng Riêng'),
-        priceMonthly: product.price,
-        billingCycle: product.billingCycle,
-        orderUrl: product.orderUrl,
-        stockStatus: findFeature(product.features, /Tự động khởi tạo/i, ''),
-        features: product.features,
-        billingCycles,
-      };
+      return { ...deal, billingCycles };
     }));
   } catch {
-    console.warn('[portal] Platinum pricing unavailable; using the 2026-11-23 snapshot.');
+    console.warn('[portal] Platinum pricing unavailable; using the 2026-12-21 snapshot.');
     return FALLBACK_PLATINUM_DEALS;
   }
 }
@@ -356,53 +355,94 @@ interface WhmcsProduct {
   pricing?: { VND?: Partial<Record<BillingCycleKey, string | number>> };
 }
 
+function getWhmcsGroupId(value: string | undefined): string | undefined {
+  const groupId = value?.trim();
+  if (groupId && /^\d+$/.test(groupId) && process.env.WHMCS_API_IDENTIFIER && process.env.WHMCS_API_SECRET) {
+    return groupId;
+  }
+}
+
+async function fetchWhmcsProducts(groupId: string): Promise<WhmcsProduct[]> {
+  const response = await fetch(`${PORTAL_ORIGIN}/includes/api.php`, {
+    method: 'POST',
+    body: new URLSearchParams({
+      action: 'GetProducts',
+      responsetype: 'json',
+      identifier: process.env.WHMCS_API_IDENTIFIER!,
+      secret: process.env.WHMCS_API_SECRET!,
+      gid: groupId,
+    }),
+    headers: { Accept: 'application/json' },
+    redirect: 'error',
+    cache: 'no-store',
+    signal: AbortSignal.timeout(8000),
+  });
+
+  if (!response.ok) throw new Error(`WHMCS API returned HTTP ${response.status}`);
+  const payload: { result?: string; products?: { product?: WhmcsProduct[] } } = await response.json();
+  const products = payload.products?.product;
+  if (payload.result !== 'success' || !Array.isArray(products) || products.length === 0) {
+    throw new Error('WHMCS API did not return a catalog');
+  }
+
+  return products;
+}
+
+function parseWhmcsProduct(product: WhmcsProduct, groupId: string, catalogUrl: string) {
+  const id = String(product.pid);
+  const name = cleanHtml(product.name);
+  const features = parseFeatures(product.description);
+  if (!/^\d+$/.test(id) || String(product.gid) !== groupId || !name || features.length === 0) {
+    throw new Error('WHMCS API returned an invalid product');
+  }
+
+  const productUrl = product['product-url'] || product.product_url;
+  const orderUrl = productUrl
+    ? new URL(productUrl, PORTAL_ORIGIN).toString()
+    : `${PORTAL_ORIGIN}/cart.php?a=add&pid=${id}`;
+  if (productUrl && !orderUrl.startsWith(`${catalogUrl}/`)) {
+    throw new Error('WHMCS API product URL is outside its catalog');
+  }
+
+  return { id, name, orderUrl, features };
+}
+
+function getWhmcsBillingCycles(product: WhmcsProduct, definitions: typeof CYCLE_DEFINITIONS): BillingCyclePrice[] {
+  return definitions.flatMap((definition) => {
+    const total = Number(product.pricing?.VND?.[definition.cycle]);
+    return Number.isFinite(total) && total > 0 ? [{ ...definition, total }] : [];
+  });
+}
+
+const fetchPlatinumApi = unstable_cache(
+  async (groupId: string): Promise<DealPlan[]> => {
+    const products = (await fetchWhmcsProducts(groupId))
+      .filter((product) => /\bplatinum\b/i.test(cleanHtml(product.name)));
+    if (products.length === 0) throw new Error('WHMCS API did not return any Platinum plans');
+
+    return products.map((product, index) => {
+      const plan = parseWhmcsProduct(product, groupId, PLATINUM_DEALS_URL);
+      const billingCycles = getWhmcsBillingCycles(product, PLATINUM_CYCLES);
+      const [firstCycle] = billingCycles;
+      if (!firstCycle) throw new Error('WHMCS API product has no Platinum billing cycles in VND');
+
+      return makePlatinumPlan({
+        ...plan,
+        price: firstCycle.total,
+        billingCycle: firstCycle.label,
+      }, billingCycles, index);
+    });
+  },
+  ['platinum-api-v1'],
+  { revalidate: 900 },
+);
+
 const fetchVpsLiteApi = unstable_cache(
   async (groupId: string): Promise<VpsPlan[]> => {
-    const response = await fetch(`${PORTAL_ORIGIN}/includes/api.php`, {
-      method: 'POST',
-      body: new URLSearchParams({
-        action: 'GetProducts',
-        responsetype: 'json',
-        identifier: process.env.WHMCS_API_IDENTIFIER!,
-        secret: process.env.WHMCS_API_SECRET!,
-        gid: groupId,
-      }),
-      headers: { Accept: 'application/json' },
-      redirect: 'error',
-      cache: 'no-store',
-      signal: AbortSignal.timeout(8000),
-    });
-
-    if (!response.ok) throw new Error(`WHMCS API returned HTTP ${response.status}`);
-    const payload: { result?: string; products?: { product?: WhmcsProduct[] } } = await response.json();
-    const products = payload.products?.product;
-    if (payload.result !== 'success' || !Array.isArray(products) || products.length === 0) {
-      throw new Error('WHMCS API did not return a VPS Lite catalog');
-    }
-
+    const products = await fetchWhmcsProducts(groupId);
     return products.map((product) => {
-      const id = String(product.pid);
-      const name = cleanHtml(product.name);
-      const features = parseFeatures(product.description);
-      if (!/^\d+$/.test(id) || String(product.gid) !== groupId || !name || features.length === 0) {
-        throw new Error('WHMCS API returned an invalid VPS Lite product');
-      }
-
-      const productUrl = product['product-url'] || product.product_url;
-      const orderUrl = productUrl
-        ? new URL(productUrl, PORTAL_ORIGIN).toString()
-        : `${PORTAL_ORIGIN}/cart.php?a=add&pid=${id}`;
-      if (productUrl && !orderUrl.startsWith(`${VPS_LITE_URL}/`)) {
-        throw new Error('WHMCS API product URL is outside the VPS Lite catalog');
-      }
-
-      const pricing = product.pricing?.VND;
-      const cycles = CYCLE_DEFINITIONS.flatMap((definition) => {
-        const total = Number(pricing?.[definition.cycle]);
-        return Number.isFinite(total) && total > 0 ? [{ ...definition, total }] : [];
-      });
-
-      return makeVpsLitePlan({ id, name, orderUrl, features }, cycles);
+      const plan = parseWhmcsProduct(product, groupId, VPS_LITE_URL);
+      return makeVpsLitePlan(plan, getWhmcsBillingCycles(product, CYCLE_DEFINITIONS));
     });
   },
   ['vps-lite-api-v1'],
@@ -416,8 +456,8 @@ const fetchVpsLiteBillingCycles = unstable_cache(
 );
 
 export async function getVpsLite(): Promise<VpsPlan[]> {
-  const groupId = process.env.WHMCS_VPS_LITE_GROUP_ID?.trim();
-  if (groupId && /^\d+$/.test(groupId) && process.env.WHMCS_API_IDENTIFIER && process.env.WHMCS_API_SECRET) {
+  const groupId = getWhmcsGroupId(process.env.WHMCS_VPS_LITE_GROUP_ID);
+  if (groupId) {
     try {
       return await fetchVpsLiteApi(groupId);
     } catch {

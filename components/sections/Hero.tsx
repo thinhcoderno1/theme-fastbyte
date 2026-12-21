@@ -15,7 +15,7 @@ export function Hero({ startingPrice }: HeroProps) {
   const highlights = [
     'Intel Xeon Platinum',
     'NVMe U.2',
-    'AntiDDoS 50Gbps',
+    '200 Mbps Net Port',
     'Support 24/7',
   ];
 
@@ -45,7 +45,7 @@ export function Hero({ startingPrice }: HeroProps) {
                 icon={<Zap strokeWidth={2} size={14} className="text-accent-400" />}
                 className="font-medium"
               >
-                Black Friday 2026 · VPS Platinum
+                Special Plans VPS Platinum
               </Badge>
             </motion.div>
 
@@ -85,7 +85,7 @@ export function Hero({ startingPrice }: HeroProps) {
               transition={{ duration: 0.25, delay: 0.15, ease: 'easeOut' }}
               className="text-[15px] md:text-[17px] text-white/85 leading-relaxed mb-8 max-w-xl text-balance"
             >
-              VPS <strong>Intel Xeon Platinum</strong> kết hợp ổ cứng <strong>SSD NVMe U.2</strong>, cổng mạng <strong>200 Mbps</strong> và <strong>AntiDDoS 50Gbps</strong>. Khởi tạo tự động, toàn quyền quản trị và gia hạn giữ nguyên giá.
+              VPS <strong>Intel Xeon Platinum</strong> kết hợp ổ cứng <strong>SSD NVMe U.2</strong> và cổng mạng <strong>200 Mbps</strong>. Khởi tạo tự động, toàn quyền quản trị và gia hạn giữ nguyên giá.
             </motion.p>
 
             {/* 2 CTA Buttons */}

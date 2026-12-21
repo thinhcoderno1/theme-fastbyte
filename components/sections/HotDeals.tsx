@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
-import { Check, Cpu, HardDrive, Headset, ShieldCheck } from 'lucide-react';
+import { Check, Cpu, HardDrive, Headset, Network } from 'lucide-react';
 import { Container } from '@/components/ui/Container';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Button } from '@/components/ui/Button';
@@ -21,7 +21,7 @@ const formatPrice = (amount: number) => new Intl.NumberFormat('vi-VN').format(am
 const highlights = [
   { label: 'Intel Xeon Platinum', icon: Cpu },
   { label: 'NVMe U.2', icon: HardDrive },
-  { label: 'AntiDDoS 50Gbps', icon: ShieldCheck },
+  { label: '200 Mbps Net Port', icon: Network },
   { label: 'Support 24/7', icon: Headset },
 ];
 
@@ -49,7 +49,7 @@ export function HotDeals({ deals }: HotDealsProps) {
         <FadeIn>
           <SectionHeader
             overline="Best Plans"
-            title="VPS Platinum Black Friday Giá Rẻ"
+            title="Special Plans VPS Platinum"
             subtitle="Hiệu năng vượt trội đáp ứng mọi nhu cầu."
             align="center"
           />
