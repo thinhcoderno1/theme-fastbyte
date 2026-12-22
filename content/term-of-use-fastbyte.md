@@ -30,7 +30,7 @@ Các hành vi bị nghiêm cấm bao gồm nhưng không giới hạn:
 
 * Tấn công, quét, khai thác trái phép hoặc phá hoại hệ thống của chúng tôi hoặc bên thứ ba;
 
-* DoS hoặc các hình thức gây gián đoạn dịch vụ trái phép;
+* DDoS hoặc các hình thức gây gián đoạn dịch vụ trái phép;
 
 * Spam, phát tán thư điện tử rác hoặc các hình thức gửi thông tin trái quy định pháp luật;
 
